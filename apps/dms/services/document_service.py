@@ -9,8 +9,8 @@ from apps.dms.models.document import Document
 from apps.dms.notifications import notify_document_change
 from apps.dms.repositories.audit_repository import AuditRepository
 from apps.dms.repositories.document_repository import DocumentRepository
-from apps.dms.services.minio_storage import MinioStorage
 from apps.dms.services.validation import build_object_key, validate_upload
+from apps.dms.storage import get_object_storage
 from config.telemetry import set_span_attributes, traced
 
 logger = logging.getLogger(__name__)
@@ -27,7 +27,7 @@ class DocumentService:
     @property
     def storage(self):
         if self._storage is None:
-            self._storage = MinioStorage()
+            self._storage = get_object_storage()
         return self._storage
 
     def list_documents(self):

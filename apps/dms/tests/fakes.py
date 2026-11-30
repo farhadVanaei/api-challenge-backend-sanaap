@@ -1,7 +1,8 @@
 from apps.dms.exceptions import StorageError
+from apps.dms.storage.base import ObjectStorage
 
 
-class FakeStorage:
+class FakeStorage(ObjectStorage):
     def __init__(self, *, fail_upload=False, fail_delete=False):
         self.objects = {}
         self.deleted = []

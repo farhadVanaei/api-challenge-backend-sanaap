@@ -19,7 +19,7 @@ class PermissionTests(TestCase):
         self.editor = make_user("editor-user", EDITOR)
         self.viewer = make_user("viewer-user", VIEWER)
         self.storage = FakeStorage()
-        patcher = patch("apps.dms.services.document_service.MinioStorage", return_value=self.storage)
+        patcher = patch("apps.dms.services.document_service.get_object_storage", return_value=self.storage)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.document = DocumentService(storage=self.storage).upload(

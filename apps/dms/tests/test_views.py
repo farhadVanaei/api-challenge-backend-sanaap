@@ -33,7 +33,7 @@ class DocumentApiTests(TestCase):
         self.editor = make_user("editor", "Editor")
         self.client = auth_client(self.editor)
         self.storage = FakeStorage()
-        self.patcher = patch("apps.dms.services.document_service.MinioStorage", return_value=self.storage)
+        self.patcher = patch("apps.dms.services.document_service.get_object_storage", return_value=self.storage)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
 

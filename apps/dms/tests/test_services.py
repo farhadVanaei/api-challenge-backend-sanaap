@@ -165,7 +165,7 @@ class DocumentServiceTests(TestCase):
 
     def test_processing_marks_a_verified_upload(self):
         document = self.upload()
-        with patch("apps.dms.services.document_service.MinioStorage", return_value=self.storage):
+        with patch("apps.dms.services.document_service.get_object_storage", return_value=self.storage):
             process_uploaded_document(str(document.id))
         document.refresh_from_db()
         self.assertEqual(document.processing_status, Document.ProcessingStatus.PROCESSED)
@@ -173,7 +173,7 @@ class DocumentServiceTests(TestCase):
     def test_processing_marks_a_missing_object_failed(self):
         document = self.upload()
         self.storage.objects.pop(document.object_key)
-        with patch("apps.dms.services.document_service.MinioStorage", return_value=self.storage):
+        with patch("apps.dms.services.document_service.get_object_storage", return_value=self.storage):
             process_uploaded_document(str(document.id))
         document.refresh_from_db()
         self.assertEqual(document.processing_status, Document.ProcessingStatus.FAILED)

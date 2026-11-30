@@ -34,11 +34,11 @@ def process_uploaded_document(self, document_id: str) -> None:
 
 @shared_task(bind=True, max_retries=5)
 def delete_stored_object(self, object_key: str) -> None:
-    from apps.dms.services.minio_storage import MinioStorage
+    from apps.dms.storage import get_object_storage
 
     set_span_attributes({"task.name": "delete_stored_object"})
     try:
-        MinioStorage().delete(object_key)
+        get_object_storage().delete(object_key)
     except StorageError as exc:
         logger.exception("Stored object deletion failed")
         if self.request.retries >= self.max_retries:

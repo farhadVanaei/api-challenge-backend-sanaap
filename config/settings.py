@@ -169,6 +169,7 @@ MINIO_BUCKET = os.environ.get("MINIO_BUCKET", "documents")
 MINIO_SECURE = env_bool("MINIO_SECURE", False)
 MINIO_PUBLIC_SECURE = env_bool("MINIO_PUBLIC_SECURE", MINIO_SECURE)
 MINIO_REGION = os.environ.get("MINIO_REGION", "us-east-1")
+OBJECT_STORAGE = os.environ.get("OBJECT_STORAGE", "minio")
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/2")
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True

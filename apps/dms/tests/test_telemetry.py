@@ -8,7 +8,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import StatusCode
 
 from apps.dms.services.document_service import DocumentService
-from apps.dms.services.minio_storage import MinioStorage
+from apps.dms.storage.minio import MinioStorage
 from apps.dms.tasks.document_tasks import process_uploaded_document
 from apps.dms.tests.fakes import FakeStorage
 from apps.dms.tests.helpers import make_user, uploaded_pdf

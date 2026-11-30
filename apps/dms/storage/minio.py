@@ -8,6 +8,7 @@ from minio import Minio
 from minio.error import MinioException, S3Error
 
 from apps.dms.exceptions import StorageError
+from apps.dms.storage.base import ObjectStorage
 from config.telemetry import set_span_attributes, span
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ def _endpoint(value: str) -> str:
     return endpoint.rstrip("/")
 
 
-class MinioStorage:
+class MinioStorage(ObjectStorage):
     """Private MinIO bucket. Callers pass server-generated object keys only."""
 
     def __init__(self) -> None:

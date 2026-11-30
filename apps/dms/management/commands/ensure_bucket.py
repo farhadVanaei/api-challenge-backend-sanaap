@@ -3,7 +3,7 @@ import time
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.dms.exceptions import StorageError
-from apps.dms.services.minio_storage import MinioStorage
+from apps.dms.storage import get_object_storage
 
 
 class Command(BaseCommand):
@@ -13,7 +13,7 @@ class Command(BaseCommand):
         last_error = None
         for attempt in range(1, 11):
             try:
-                MinioStorage().ensure_bucket()
+                get_object_storage().ensure_bucket()
             except StorageError as exc:
                 last_error = exc
                 self.stderr.write(f"Waiting for object storage ({attempt}/10).")

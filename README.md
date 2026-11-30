@@ -12,7 +12,7 @@ These use the default ports. `HTTP_PUBLISH_PORT` changes the Swagger and admin h
 
 ## Architecture and directory structure
 
-HTTP handlers stay thin. Views validate input, check permissions, and call `DocumentService`. The service owns upload, update, delete, download, audit, and notification rules. Repositories own the queries. MinIO access stays in `MinioStorage`.
+HTTP handlers stay thin. Views validate input, check permissions, and call `DocumentService`. The service owns upload, update, delete, download, audit, and notification rules. Repositories own the queries. Object storage is selected by `get_object_storage()`; the MinIO implementation is `MinioStorage`.
 
 ```text
 apps/
@@ -21,6 +21,7 @@ apps/
     ├── models/
     ├── repositories/
     ├── services/
+    ├── storage/
     ├── serializers/
     ├── views/
     ├── permissions/
