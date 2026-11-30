@@ -8,6 +8,7 @@ db.sqlite3
 staticfiles/
 .idea/
 .vscode/
+.omc/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
