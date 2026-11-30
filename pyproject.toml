@@ -1,0 +1,23 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["apps", "config"]
+extend-exclude = ["migrations", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"config/asgi.py" = ["E402"]
+"config/settings_test.py" = ["F403", "F405"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.bandit]
+exclude_dirs = ["tests", "migrations", ".venv", "settings_test.py"]
+
+[tool.vulture]
+min_confidence = 80
+exclude = ["migrations"]
+paths = ["apps", "config", "manage.py"]

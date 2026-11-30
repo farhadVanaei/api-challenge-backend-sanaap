@@ -2,6 +2,14 @@
 
 Private document storage built with Django REST Framework. Document metadata is stored in PostgreSQL. File bytes are stored in a private MinIO bucket. Clients download files through short-lived presigned URLs.
 
+After `docker compose up -d`, open:
+
+- Swagger: `http://localhost:8080/api/docs/`
+- Jaeger: `http://localhost:16686/`
+- Django admin: `http://localhost:8080/admin/`
+
+These use the default ports. `HTTP_PUBLISH_PORT` changes the Swagger and admin host port. `JAEGER_PUBLISH_PORT` changes the Jaeger port.
+
 ## Architecture and directory structure
 
 HTTP handlers stay thin. Views validate input, check permissions, and call `DocumentService`. The service owns upload, update, delete, download, audit, and notification rules. Repositories own the queries. MinIO access stays in `MinioStorage`.
@@ -122,8 +130,10 @@ docker compose logs -f web
 - API through Nginx: `http://localhost:8080/`
 - API directly on Gunicorn: `http://localhost:8000/`
 - Swagger: `http://localhost:8080/api/docs/`
+- Django admin: `http://localhost:8080/admin/`
 - MinIO console: `http://localhost:9001/`
 - MinIO S3 API: `http://localhost:9000/`
+- Jaeger UI: `http://localhost:16686/`
 - PostgreSQL on the host: `localhost:5432`
 - Redis on the host: `localhost:6379`
 
@@ -177,7 +187,7 @@ python manage.py makemigrations
 
 ## Creating an admin user
 
-A superuser can use the API and the Django admin at `/admin/`. Superusers are not limited by the Editor or Viewer groups. Signing in to the admin also requires an active staff account. An Editor or Viewer who is given staff access can only do what that role already allows: an Editor cannot delete documents, read the audit log, or manage users, and a Viewer can only look at document metadata. Audit rows stay read-only for every account, including a superuser. The document page links to a short-lived download URL after the permission check.
+A superuser can use the API and the Django admin at `http://localhost:8080/admin/`. Superusers are not limited by the Editor or Viewer groups. Signing in to the admin also requires an active staff account. An Editor or Viewer who is given staff access can only do what that role already allows: an Editor cannot delete documents, read the audit log, or manage users, and a Viewer can only look at document metadata. Audit rows stay read-only for every account, including a superuser. The document page links to a short-lived download URL after the permission check.
 
 ```bash
 python manage.py createsuperuser
@@ -320,6 +330,8 @@ Audit records are written for upload, update, delete, and download. They store t
 
 In Swagger, choose **Authorize** and enter `Bearer <access>` (include the word Bearer if the UI does not add it). The schema describes the upload body, the download response, filters, and which calls require a token.
 
+The **Notifications** tag documents `GET /ws/documents/`. That entry is the WebSocket contract: the `token` query parameter and the `DocumentNotification` message. **Try it out** cannot open the socket. Connect with the client examples in [Document notifications](#document-notifications).
+
 ## MinIO configuration
 
 The bucket is private. The application never adds a public-read policy.
@@ -346,23 +358,63 @@ In Compose the `celery` service uses the same image and command. After a success
 
 If deleting the object fails after the database row is removed, a second task retries the deletion.
 
-## Running WebSockets
+## Document notifications
 
-Connect to:
+`DocumentNotificationConsumer` pushes a JSON message to every connected client when a document is created or updated. The same contract is in Swagger under **Notifications**. Swagger cannot open the socket.
+
+Connect through Nginx:
 
 ```text
 ws://localhost:8080/ws/documents/?token=<access>
 ```
 
-Use the access token, not the refresh token. The API process uses Uvicorn, which needs the `websockets` package to accept this upgrade. The socket closes when the token is missing, invalid, or belongs to a user who cannot view documents. Connected clients receive small JSON messages when a document is created or updated:
+On the API process directly, use the web port (`8000` unless `WEB_PUBLISH_PORT` is different) and the same path. Use the access token from `POST /api/auth/token/`, not the refresh token. Admin, Editor, and Viewer can connect. The socket closes with code `4401` when the token is missing, invalid, or belongs to a user who cannot view documents.
+
+The client does not send commands. The server sends one JSON text frame per event:
 
 ```json
 {"event": "document.created", "document_id": "...", "title": "Report", "updated_at": "2026-01-01T00:00:00+00:00"}
 ```
 
-Messages do not include file bytes or storage credentials. A socket that is already open is not disconnected if that user's role is removed; the next connection checks the current role.
+`event` is `document.created` after an upload is committed, or `document.updated` after an update is committed. Deletes are not sent. Celery processing-status changes are not sent; refetch the document for those. Messages do not include file bytes, object keys, or storage credentials. A socket that is already open is not disconnected if that user's role is removed; the next connection checks the current role.
 
-Channels uses Redis DB 2. Celery uses DB 0 and DB 1.
+Get a token, then listen. In another terminal, upload or update a document and the listener prints the message.
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/token/ \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"your-password"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access"])')
+```
+
+Browser:
+
+```javascript
+const socket = new WebSocket(`ws://localhost:8080/ws/documents/?token=${accessToken}`);
+socket.onmessage = (message) => {
+  const notification = JSON.parse(message.data);
+  console.log(notification.event, notification.document_id, notification.title);
+};
+```
+
+Python. The `websockets` package is already installed with the API:
+
+```python
+import asyncio
+import json
+import os
+import websockets
+
+
+async def listen():
+    url = "ws://localhost:8080/ws/documents/?token=" + os.environ["TOKEN"]
+    async with websockets.connect(url) as socket:
+        print(json.loads(await socket.recv()))
+
+
+asyncio.run(listen())
+```
+
+Channels uses Redis DB 2. Celery uses DB 0 and DB 1. The API process uses Uvicorn, which needs the `websockets` package to accept this upgrade. Nginx proxies `/ws/` with an upgrade timeout of one hour.
 
 ## Tracing with OpenTelemetry and Jaeger
 
@@ -387,7 +439,9 @@ The API process is ASGI, so the image also installs `opentelemetry-instrumentati
 
 Traces do not contain file bytes, passwords, tokens, or presigned URLs.
 
-Start the stack, then open [http://localhost:16686](http://localhost:16686). Search for the service `dms-api`. Open a `POST /api/documents/` trace to see the upload, the MinIO span, the audit span, and the Celery task. Download traces include `DocumentService.download_document` and `MinIO.presign_download`.
+Jaeger starts with the Compose stack. Open [http://localhost:16686](http://localhost:16686). The host port is `JAEGER_PUBLISH_PORT` in `.env`; the default is `16686`. If the page does not load, run `docker compose up -d` from the project root.
+
+In the search form, set **Service** to `dms-api` and choose **Find Traces**. Worker spans are under `dms-celery`. WebSocket notification spans are under `dms-channels`. Open a `POST /api/documents/` trace to see the upload, the MinIO span, the audit span, and the Celery task. Download traces include `DocumentService.download_document` and `MinIO.presign_download`.
 
 Generate a trace:
 
@@ -424,6 +478,16 @@ Run one area:
 ```bash
 python manage.py test apps.dms.tests.test_services --settings=config.settings_test
 python manage.py test apps.dms.tests.test_permissions --settings=config.settings_test
+```
+
+## Pre-commit checks
+
+Ruff lints and formats Python. Bandit checks application code for common security issues. Vulture reports dead code at 80% confidence or higher, so Django hooks that the framework calls by name stay in place.
+
+```bash
+pip install -r requirements-dev.txt
+pre-commit install
+pre-commit run --all-files
 ```
 
 ## Common troubleshooting
